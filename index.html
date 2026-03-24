@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema RJ 🌊 - Memória Ativa</title>
+    <style>
+        /* Cores adaptadas para o Rio de Janeiro */
+        :root { --rio-primary: #0277bd; --rio-dark: #01579b; --bg: #f0f2f5; --white: #fff; --accent: #ff9100; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 10px; font-size: 14px; }
+        .container { max-width: 500px; margin: auto; }
+        
+        /* Cabeçalho com Ícone do Rio */
+        .header-rj { background: var(--rio-primary); color: white; padding: 12px; border-radius: 12px 12px 0 0; text-align: center; font-weight: bold; margin-bottom: 0; border-bottom: 3px solid var(--rio-dark); }
+
+        .card { background: var(--white); padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 12px; }
+        h2 { font-size: 0.85rem; margin: 0 0 10px 0; color: var(--rio-primary); text-transform: uppercase; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+
+        textarea { width: 100%; border: 1px solid #ccc; border-radius: 8px; padding: 10px; box-sizing: border-box; font-size: 15px; background: #fafafa; height: 75px; resize: none; }
+
+        .row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+        select { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #ccc; font-weight: bold; background: #fff; }
+
+        button { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; text-transform: uppercase; font-size: 0.75rem; }
+        .btn-save { background: #2e7d32; color: white; width: 100%; margin-top: 5px; }
+        .btn-add { background: var(--rio-primary); color: white; flex: 1; }
+        .btn-generate { background: var(--rio-dark); color: white; width: 100%; font-size: 1rem; margin: 10px 0; box-shadow: 0 4px #002f56; }
+        .btn-generate:active { transform: translateY(2px); box-shadow: 0 2px #002f56; }
+        .btn-toggle { background: var(--accent); color: white; width: 100%; margin-bottom: 10px; display: none; }
+        .btn-util { background: #546e7a; color: white; flex: 1; }
+
+        .badge-horario { display: inline-block; background: #e1f5fe; padding: 3px 8px; border-radius: 4px; margin: 2px; font-size: 0.7rem; color: #01579b; font-weight: bold; border: 1px solid #b3e5fc; }
+
+        .leitura-box { background: #fff; border-radius: 12px; padding: 15px; border-left: 8px solid var(--rio-primary); margin-bottom: 12px; display: none; }
+        .terno-destaque { font-size: 1.6rem; font-weight: 900; color: #333; text-align: center; display: block; margin: 10px 0; border: 2px solid #ffd700; padding: 10px; background: #fffdf0; border-radius: 8px; }
+
+        #painel-cobertura { display: none; background: #f9f9f9; padding: 10px; border-radius: 8px; border: 1px solid #ddd; font-size: 0.85rem; line-height: 1.6; }
+        .txt-voltar { color: #d32f2f; font-weight: bold; font-size: 0.7rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-rj">🌊 SISTEMA RIO DE JANEIRO (RJ)</div>
+    
+    <div class="card" style="border-radius: 0 0 12px 12px;">
+        <h2>📌 BASE DE ATRASADOS</h2>
+        <textarea id="atrasados" placeholder="Cole dezenas ou milhares aqui..."></textarea>
+        <button class="btn-save" onclick="salvarAtrasados()">💾 SALVAR NA MEMÓRIA RJ</button>
+    </div>
+
+    <div class="card">
+        <h2>🕒 RESULTADOS DO DIA (RIO)</h2>
+        <div class="row">
+            <select id="horario">
+                <option value="09:30">PPT-RJ 09:30</option>
+                <option value="11:30">PTM-RJ 11:30</option>
+                <option value="14:30">PT-RJ 14:30</option>
+                <option value="16:30">PTV-RJ 16:30</option>
+                <option value="18:30">PTN-RJ 18:30</option>
+                <option value="21:30">COR-RJ 21:30</option>
+            </select>
+            <button class="btn-add" onclick="inserirResultado()">➕ INSERIR HORÁRIO</button>
+        </div>
+        <textarea id="res-input" placeholder="Cole as milhares do Rio..."></textarea>
+        <div id="indicador-horarios" style="margin-top:5px;"></div>
+    </div>
+
+    <button class="btn-generate" onclick="processarEstrategia()">🧠 GERAR LEITURA RIO</button>
+
+    <button id="btn-toggle-view" class="btn-toggle" onclick="toggleCobertura()">📂 VER O QUE FALTA / PODE VOLTAR</button>
+    <div id="painel-cobertura" class="card"></div>
+    <div id="painel-leitura" class="leitura-box card"></div>
+
+    <div class="row">
+        <button class="btn-util" onclick="exportarBackup()">📤 EXPORTAR</button>
+        <button class="btn-util" onclick="importarBackup()">📥 IMPORTAR</button>
+    </div>
+    <button class="btn-util" style="width:100%; background:#cfd8dc; color:#333; margin-top:10px;" onclick="resetarDia()">LIMPAR DIA (NOVO CICLO RJ)</button>
+</div>
+
+<script>
+    let dadosDia = [];
+    let baseAtrasados = [];
+    const ANIMAIS = ["Avestruz","Águia","Burro","Borboleta","Cachorro","Cabra","Carneiro","Camelo","Cobra","Coelho","Cavalo","Elefante","Galo","Gato","Jacaré","Leão","Macaco","Porco","Pavão","Peru","Touro","Tigre","Urso","Veado","Vaca"];
+
+    window.onload = () => {
+        const sAtrasados = localStorage.getItem('base_atrasados_bruta_rj');
+        const sResultados = localStorage.getItem('dados_dia_memoria_rj');
+        
+        if(sAtrasados) baseAtrasados = extrairDezenas(sAtrasados);
+        if(sResultados) {
+            dadosDia = JSON.parse(sResultados);
+            atualizarBadges();
+        }
+    };
+
+    function extrairDezenas(t) { return (t.match(/\d+/g) || []).map(n => n.slice(-2).padStart(2, '0')); }
+    function obterGrupo(d) { let n = parseInt(d); if(n===0) n=100; return Math.ceil(n/4); }
+    function dezenasDoGrupo(g) { 
+        let d4 = (g * 4);
+        return [(d4-3).toString().padStart(2,'0'), (d4-2).toString().padStart(2,'0'), (d4-1).toString().padStart(2,'0'), (d4 === 100 ? "00" : d4.toString().padStart(2,'0'))].sort();
+    }
+
+    function salvarAtrasados() {
+        const c = document.getElementById('atrasados');
+        if(!c.value) return;
+        localStorage.setItem('base_atrasados_bruta_rj', c.value);
+        baseAtrasados = extrairDezenas(c.value);
+        c.value = "";
+        alert("Atrasados do Rio fixados na memória!");
+    }
+
+    function inserirResultado() {
+        const h = document.getElementById('horario').value;
+        const dzs = extrairDezenas(document.getElementById('res-input').value);
+        if(!dzs.length) return;
+        
+        dzs.forEach(d => dadosDia.push({ h, d }));
+        localStorage.setItem('dados_dia_memoria_rj', JSON.stringify(dadosDia));
+        
+        document.getElementById('res-input').value = "";
+        atualizarBadges();
+    }
+
+    function atualizarBadges() {
+        const hUnicos = [...new Set(dadosDia.map(i => i.h))].sort();
+        document.getElementById('indicador-horarios').innerHTML = hUnicos.map(h => `<span class="badge-horario">${h} ✓</span>`).join('');
+    }
+
+    function toggleCobertura() {
+        const p = document.getElementById('painel-cobertura');
+        p.style.display = p.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function processarEstrategia() {
+        if(!dadosDia.length) return alert("Não há dados do Rio hoje!");
+        const dezDia = dadosDia.map(i => i.d);
+        const freq = {}; dezDia.forEach(d => freq[d] = (freq[d] || 0) + 1);
+        const ordenadas = Object.entries(freq).sort((a,b) => b[1] - a[1]);
+
+        let terno = []; let grps = new Set();
+        [...ordenadas.map(x=>x[0]), ...baseAtrasados].forEach(d => {
+            let g = obterGrupo(d);
+            if(!grps.has(g) && terno.length < 3) { terno.push(d); grps.add(g); }
+        });
+
+        document.getElementById('painel-leitura').innerHTML = `
+            <div style="text-align:center"><b>🎯 TERNO OURO RJ:</b></div>
+            <span class="terno-destaque">${terno.join(' – ')}</span>
+            <div style="text-align:center; font-size:0.8rem">🐾 ${ANIMAIS[obterGrupo(terno[0])-1]} | ${ANIMAIS[obterGrupo(terno[1])-1]} | ${ANIMAIS[obterGrupo(terno[2])-1]}</div>
+        `;
+        document.getElementById('painel-leitura').style.display = "block";
+
+        let htmlCobertura = "<b>🔍 ANÁLISE DE GRUPOS RIO:</b><br>";
+        const grpsVistos = [...new Set(dezDia.map(d => obterGrupo(d)))];
+        grpsVistos.forEach(g => {
+            const dzsG = dezenasDoGrupo(g);
+            const faltam = dzsG.filter(d => !dezDia.includes(d));
+            const reincidente = dzsG.find(d => freq[d] > 1);
+            const avisoVolta = reincidente ? ` <span class="txt-voltar">⚠️ PODE VOLTAR (${reincidente})</span>` : "";
+            htmlCobertura += `• <b>${ANIMAIS[g-1]}</b>: Faltam ${faltam.join(', ') || 'Nenhuma'}${avisoVolta}<br>`;
+        });
+
+        document.getElementById('painel-cobertura').innerHTML = htmlCobertura;
+        document.getElementById('btn-toggle-view').style.display = "block";
+    }
+
+    function resetarDia() { 
+        if(confirm("Deseja apagar o ciclo do Rio?")) { 
+            dadosDia = []; 
+            localStorage.removeItem('dados_dia_memoria_rj'); 
+            atualizarBadges(); 
+            document.getElementById('painel-leitura').style.display = "none"; 
+            document.getElementById('painel-cobertura').style.display = "none"; 
+            document.getElementById('btn-toggle-view').style.display = "none"; 
+        } 
+    }
+    
+    function exportarBackup() { const b = { a: localStorage.getItem('base_atrasados_bruta_rj'), r: dadosDia }; const blob = new Blob([JSON.stringify(b)], {type: "application/json"}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = "rj_backup.json"; a.click(); }
+    function importarBackup() { const i = document.createElement('input'); i.type = 'file'; i.onchange = e => { const r = new FileReader(); r.onload = e => { const d = JSON.parse(e.target.result); localStorage.setItem('base_atrasados_bruta_rj', d.a); localStorage.setItem('dados_dia_memoria_rj', JSON.stringify(d.r)); location.reload(); }; r.readAsText(e.target.files[0]); }; i.click(); }
+</script>
+</body>
+</html>
